@@ -6,7 +6,7 @@ import requests
 from datetime import datetime, timezone, timedelta, date
 from zoneinfo import ZoneInfo
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 # ==============================================================================
 # APEX QUANT SNOOKER
@@ -201,9 +201,19 @@ def evento_valido(ev):
         return False
     if str(_g(ev, "AgeGroup", defecto="")).upper() in ("S", "U", "J", "Y"):
         return False
-    if str(_g(ev, "Type", defecto="")).lower() in ("exhibition",):
+    if str(_g(ev, "Type", defecto="")).lower() in TIPOS_FUERA:
         return False
     return True
+
+
+# Tipos de torneo de snooker.org que no son del circuito profesional (v1.2)
+TIPOS_FUERA = ("exhibition", "amateur", "qualifying school", "other")
+
+
+def valido_compacto(e):
+    """Vuelve a comprobar un evento ya guardado (por si cambian los filtros)."""
+    nombre = (e.get("n") or "").lower()
+    return not any(p in nombre for p in PALABRAS_FUERA) and (e.get("tipo") or "").lower() not in TIPOS_FUERA
 
 
 def cargar_temporada(db, temporada, hoy):
@@ -214,6 +224,8 @@ def cargar_temporada(db, temporada, hoy):
     if t and t.get("t"):
         hace = (datetime.now(timezone.utc) - _fecha_utc(t["t"])).total_seconds() / 3600
         if hace < caduca:
+            for e in t["eventos"]:
+                e["ok"] = bool(e.get("ok")) and valido_compacto(e)
             return t["eventos"]
     data = api({"t": 5, "s": temporada}, db["estado"])
     if not isinstance(data, list):
@@ -407,8 +419,14 @@ def guardar_db(db, hoy):
 # ==============================================================================
 def calcular_elo(db):
     elo, frames = {}, {}
+    vistos = set()
     for v in sorted(db["partidos"].values(), key=lambda x: x[0] or ""):
         _, a, b, sa, sb = v
+        # el mismo partido puede venir en dos eventos (p. ej. Championship League y su grupo): solo cuenta una vez
+        huella = (v[0], a, b, sa, sb) if a < b else (v[0], b, a, sb, sa)
+        if huella in vistos:
+            continue
+        vistos.add(huella)
         ra, rb = elo.get(a, ELO_INICIAL), elo.get(b, ELO_INICIAL)
         e = 1.0 / (1.0 + 10 ** ((rb - ra) / 400.0))
         dif = sa - e * (sa + sb)
@@ -792,6 +810,13 @@ def ejecutar_ciclo():
     eventos = cargar_temporada(db, temp, hoy)
     eventos_prev = cargar_temporada(db, temp - 1, hoy)
     todos_eventos = {e["id"]: e for e in eventos_prev + eventos}
+    # Quita del historial los partidos de torneos que ya no entran (amateur, etc.)
+    fuera = {str(i) for i, e in todos_eventos.items() if not e["ok"]}
+    if fuera:
+        antes = len(db["partidos"])
+        db["partidos"] = {k: v for k, v in db["partidos"].items() if k.split("-")[0] not in fuera}
+        if len(db["partidos"]) < antes:
+            print(f"🧹 Quitados {antes - len(db['partidos'])} partidos de torneos no profesionales")
 
     # 1) Eventos en juego (o que empiezan en los próximos días): se descargan en cada ciclo
     activos = []
