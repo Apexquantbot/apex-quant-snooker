@@ -6,7 +6,7 @@ import requests
 from datetime import datetime, timezone, timedelta, date
 from zoneinfo import ZoneInfo
 
-VERSION = "1.0.1"
+VERSION = "1.1"
 
 # ==============================================================================
 # APEX QUANT SNOOKER
@@ -49,10 +49,10 @@ K_FRAME = float(os.getenv("K_FRAME", "4"))          # lo que se mueve el Elo por
 MIN_FRAMES = int(os.getenv("MIN_FRAMES", "30"))     # frames mínimos de cada jugador para dar cuotas
 AJUSTE_FRAME = float(os.getenv("AJUSTE_FRAME", "0.95"))  # prudencia: acerca un poco al 50 % la prob. de cada frame
 
-# snooker.org pide no abusar: como mucho ~10 peticiones por minuto
-PAUSA_API = float(os.getenv("PAUSA_API", "6.5"))
-MAX_PETICIONES = int(os.getenv("MAX_PETICIONES", "60"))      # por ciclo
-RELLENO_MAX_EVENTOS = int(os.getenv("RELLENO_MAX_EVENTOS", "25"))
+# snooker.org nos da como mucho 2 peticiones por minuto: una cada 31 s
+PAUSA_API = float(os.getenv("PAUSA_API", "31"))
+MAX_PETICIONES = int(os.getenv("MAX_PETICIONES", "18"))      # por ciclo (~9 min como mucho)
+RELLENO_MAX_EVENTOS = int(os.getenv("RELLENO_MAX_EVENTOS", "10"))
 DIAS_VISTA = 3                     # partidos que se muestran: hasta 3 días por delante
 ID_TBD = {0, 376}                  # «por decidir» en snooker.org
 
@@ -72,7 +72,7 @@ _ultima_peticion = [0.0]
 
 
 def _cabeceras(modo):
-    h = {"User-Agent": "ApexQuantSnooker/1.0 (+https://apexquantbot.github.io/apex-quant-snooker/)",
+    h = {"User-Agent": "ApexQuantSnooker/1.1 (+https://apexquantbot.github.io/apex-quant-snooker/)",
          "Accept": "application/json"}
     if modo == "secreto" and SNOOKER_ORG_HEADER:
         h["X-Requested-By"] = SNOOKER_ORG_HEADER
@@ -826,7 +826,7 @@ def ejecutar_ciclo():
                   if e["ok"] and str(e["id"]) not in db["eventos_hechos"] and _fecha_dia(e["fin"])
                   and _fecha_dia(e["fin"]) < hoy - timedelta(days=1)]
     for e in pendientes:
-        if rellenados >= RELLENO_MAX_EVENTOS or DIAG["peticiones"] >= MAX_PETICIONES - 8 or tiempo_usado() > 600:
+        if rellenados >= RELLENO_MAX_EVENTOS or DIAG["peticiones"] >= MAX_PETICIONES - 4 or tiempo_usado() > 660:
             break
         lote = descargar_evento(db, e["id"])
         if lote is None:
