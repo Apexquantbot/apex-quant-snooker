@@ -52,7 +52,7 @@ AJUSTE_FRAME = float(os.getenv("AJUSTE_FRAME", "0.95"))  # prudencia: acerca un 
 # snooker.org nos da como mucho 2 peticiones por minuto: una cada 31 s
 PAUSA_API = float(os.getenv("PAUSA_API", "31"))
 MAX_PETICIONES = int(os.getenv("MAX_PETICIONES", "18"))      # por ciclo (~9 min como mucho)
-RELLENO_MAX_EVENTOS = int(os.getenv("RELLENO_MAX_EVENTOS", "10"))
+RELLENO_MAX_EVENTOS = int(os.getenv("RELLENO_MAX_EVENTOS", "14"))
 DIAS_VISTA = 3                     # partidos que se muestran: hasta 3 días por delante
 ID_TBD = {0, 376}                  # «por decidir» en snooker.org
 
